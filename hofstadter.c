@@ -2,17 +2,23 @@
 #include <time.h>
 
 // hof calculates the Hofstadter function value of the specified argument.
-int hof(int x)
+int hof(int x, int *cache)
 {
   if ((x == 1) || (x == 2))
     return 1;
-  else
-    return hof(x - hof(x - 1)) + hof(x - hof(x - 2));
+
+  if (cache[x] != 0)
+    return cache[x];
+
+  cache[x] = hof(x - hof(x - 1, cache), cache)
+           + hof(x - hof(x - 2, cache), cache);
+  return cache[x];
 }
 
 int main()
 {
   int limit = 42;
+  int cache[43] = {0};
   time_t rawtime1, rawtime2;
   struct tm *timeinfo;
 
@@ -25,7 +31,7 @@ int main()
 
   for (int loop = 1; loop <= limit; loop++)
   {
-    printf("hof(%i) = %i\n", loop, hof(loop));
+    printf("hof(%i) = %i\n", loop, hof(loop, cache));
   }
 
   time(&rawtime2);
