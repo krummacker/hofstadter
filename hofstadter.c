@@ -1,24 +1,62 @@
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <time.h>
 
-// hof calculates the Hofstadter function value of the specified argument.
-int hof(int x, int *cache)
+static int parse_limit(int argc, char **argv, size_t *limit)
 {
-  if ((x == 1) || (x == 2))
-    return 1;
+  if (argc == 1)
+  {
+    *limit = 42;
+    return 0;
+  }
 
-  if (cache[x] != 0)
-    return cache[x];
+  if (argc != 2)
+  {
+    fprintf(stderr, "Usage: %s [limit]\n", argv[0]);
+    return -1;
+  }
 
-  cache[x] = hof(x - hof(x - 1, cache), cache)
-           + hof(x - hof(x - 2, cache), cache);
-  return cache[x];
+  errno = 0;
+  char *end;
+  long parsed = strtol(argv[1], &end, 10);
+  if (errno == ERANGE || end == argv[1] || *end != '\0' ||
+      parsed < 1 || parsed > INT_MAX)
+  {
+    fprintf(stderr, "Invalid limit '%s': expected an integer from 1 to %d.\n",
+            argv[1], INT_MAX);
+    return -1;
+  }
+
+  *limit = (size_t)parsed;
+  return 0;
 }
 
-int main()
+int main(int argc, char **argv)
 {
-  int limit = 42;
-  int cache[43] = {0};
+  size_t limit;
+  if (parse_limit(argc, argv, &limit) != 0)
+    return EXIT_FAILURE;
+
+  if (limit > SIZE_MAX / sizeof(int) - 1)
+  {
+    fprintf(stderr, "Limit is too large to allocate the sequence cache.\n");
+    return EXIT_FAILURE;
+  }
+
+  int *cache = calloc(limit + 1, sizeof(*cache));
+  if (cache == NULL)
+  {
+    perror("Unable to allocate sequence cache");
+    return EXIT_FAILURE;
+  }
+
+  cache[1] = 1;
+  if (limit >= 2)
+    cache[2] = 1;
+
   time_t rawtime1, rawtime2;
   struct tm *timeinfo;
 
@@ -29,15 +67,28 @@ int main()
   timeinfo = localtime(&rawtime1);
   printf("Current local time and date: %s\n", asctime(timeinfo));
 
-  for (int loop = 1; loop <= limit; loop++)
+  for (size_t n = 3; n <= limit; n++)
   {
-    printf("hof(%i) = %i\n", loop, hof(loop, cache));
+    size_t first = n - (size_t)cache[n - 1];
+    size_t second = n - (size_t)cache[n - 2];
+    long long value = (long long)cache[first] + cache[second];
+    if (value > INT_MAX)
+    {
+      fprintf(stderr, "Hofstadter value at %zu exceeds the supported range.\n", n);
+      free(cache);
+      return EXIT_FAILURE;
+    }
+    cache[n] = (int)value;
   }
+
+  for (size_t n = 1; n <= limit; n++)
+    printf("hof(%zu) = %d\n", n, cache[n]);
 
   time(&rawtime2);
   timeinfo = localtime(&rawtime2);
   printf("Current local time and date: %s", asctime(timeinfo));
   printf("Program execution took %ld seconds.\n", rawtime2 - rawtime1);
 
+  free(cache);
   return 0;
 }
