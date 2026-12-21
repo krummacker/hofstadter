@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -58,10 +60,18 @@ int main(int argc, char **argv)
     cache[2] = 1;
 
   time_t rawtime1, rawtime2;
+  struct timespec start, end;
   struct tm *timeinfo;
 
   printf("Hofstadter function\n");
   printf("===================\n\n");
+
+  if (clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+  {
+    perror("clock_gettime");
+    free(cache);
+    return EXIT_FAILURE;
+  }
 
   time(&rawtime1);
   timeinfo = localtime(&rawtime1);
@@ -85,9 +95,18 @@ int main(int argc, char **argv)
     printf("hof(%zu) = %d\n", n, cache[n]);
 
   time(&rawtime2);
+  if (clock_gettime(CLOCK_MONOTONIC, &end) != 0)
+  {
+    perror("clock_gettime");
+    free(cache);
+    return EXIT_FAILURE;
+  }
+
   timeinfo = localtime(&rawtime2);
   printf("Current local time and date: %s", asctime(timeinfo));
-  printf("Program execution took %ld seconds.\n", rawtime2 - rawtime1);
+  double elapsed = (double)end.tv_sec - (double)start.tv_sec +
+                   (double)(end.tv_nsec - start.tv_nsec) / 1000000000.0;
+  printf("Program execution took %.6f seconds.\n", elapsed);
 
   free(cache);
   return 0;

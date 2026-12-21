@@ -3,6 +3,11 @@ set -eu
 
 output=$(./hofstadter)
 
+if ! printf '%s\n' "$output" | grep -Eq '^Program execution took [0-9]+\.[0-9]{6} seconds\.$'; then
+  printf 'Elapsed time should be reported with fractional-second precision.\n' >&2
+  exit 1
+fi
+
 for expected in \
   "hof(1) = 1" \
   "hof(2) = 1" \
