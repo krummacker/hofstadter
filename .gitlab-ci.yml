@@ -6,8 +6,7 @@ stages:
 run:
   stage: test
   script:
-    - make all
-    - ./hofstadter
+    - make test
 
 # test stage
 include:
